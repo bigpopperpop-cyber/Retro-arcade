@@ -1,0 +1,2387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="theme-color" content="#0a120e" />
+<title>Watch Pool</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :root {
+    --bg-deep: #070d0a;
+    --bg-mid: #101e17;
+    --bg-lamp: #1e3326;
+    --panel: rgba(12, 20, 16, 0.92);
+    --panel-border: rgba(218, 181, 108, 0.34);
+    --gold: #ecd08d;
+    --gold-dim: #b7944e;
+    --text: #f4f8f5;
+    --muted: #9eb3a7;
+    --cyan: #22d3ee;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --green: #10b981;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background:
+      radial-gradient(ellipse 75% 58% at 50% 42%, var(--bg-lamp) 0%, var(--bg-mid) 46%, var(--bg-deep) 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Rounded", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #app {
+    width: 100%;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding:
+      max(4px, var(--safe-top))
+      max(4px, var(--safe-right))
+      max(4px, var(--safe-bottom))
+      max(4px, var(--safe-left));
+    gap: 4px;
+    overflow: hidden;
+  }
+
+  /* ---- Top Bar ---- */
+  #topbar {
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px;
+    min-height: 28px;
+    padding: 2px 6px;
+    border-radius: 10px;
+    background: linear-gradient(180deg, rgba(22, 34, 28, 0.92), rgba(10, 17, 13, 0.94));
+    border: 1px solid var(--panel-border);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .stats {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .stat {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 2px;
+    white-space: nowrap;
+    line-height: 1;
+  }
+
+  .stat-label {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .stat-val {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-val.accent {
+    color: var(--gold);
+    text-shadow: 0 0 8px rgba(236, 208, 141, 0.28);
+  }
+
+  .top-actions {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    flex-shrink: 0;
+  }
+
+  .mini-btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+    color: var(--text);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    border-radius: 6px;
+    padding: 4px 6px;
+    min-height: 24px;
+    line-height: 1;
+    cursor: pointer;
+    white-space: nowrap;
+    touch-action: manipulation;
+    transition: background 0.12s ease, transform 0.08s ease, border-color 0.12s ease;
+  }
+
+  .mini-btn:active {
+    transform: scale(0.94);
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  .mini-btn.active {
+    background: linear-gradient(180deg, rgba(236, 208, 141, 0.28), rgba(183, 148, 78, 0.14));
+    border-color: rgba(236, 208, 141, 0.6);
+    color: var(--gold);
+  }
+
+  /* ---- Table Stage ---- */
+  #stage {
+    position: relative;
+    flex: 1 1 auto;
+    width: 100%;
+    max-width: 520px;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+
+  #poolCanvas {
+    display: block;
+    max-width: 100%;
+    max-height: 100%;
+    touch-action: none;
+    cursor: crosshair;
+    border-radius: 15px;
+    filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.68));
+  }
+
+  /* ---- Subtle Toast ---- */
+  #toast {
+    position: absolute;
+    top: 10%;
+    left: 50%;
+    transform: translate(-50%, -6px) scale(0.94);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(10, 18, 14, 0.92);
+    border: 1px solid rgba(236, 208, 141, 0.62);
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    transition: opacity 0.18s ease, transform 0.18s ease;
+    z-index: 5;
+  }
+
+  #toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+
+  #toast.warn {
+    color: #fca5a5;
+    border-color: rgba(239, 68, 68, 0.68);
+  }
+
+  /* ---- Bottom Watch-Friendly Action Bar ---- */
+  #controls {
+    width: 100%;
+    max-width: 520px;
+    display: flex;
+    align-items: stretch;
+    justify-content: center;
+    gap: 5px;
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 0 2px;
+  }
+
+  .aim-btn {
+    appearance: none;
+    flex: 0 0 44px;
+    min-width: 44px;
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1px solid var(--panel-border);
+    background: linear-gradient(180deg, rgba(44, 62, 52, 0.96), rgba(18, 29, 23, 0.98));
+    color: var(--gold);
+    font-size: 16px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+    transition: transform 0.08s ease, background 0.12s ease, border-color 0.12s ease;
+  }
+
+  .aim-btn:active, .aim-btn.pressed {
+    transform: scale(0.94);
+    border-color: var(--cyan);
+    color: #ffffff;
+    background: linear-gradient(180deg, rgba(22, 78, 99, 0.96), rgba(14, 40, 50, 0.98));
+  }
+
+  .aim-btn:disabled, #shootBtn:disabled {
+    opacity: 0.45;
+    cursor: default;
+  }
+
+  #shootBtn {
+    position: relative;
+    appearance: none;
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    border-radius: 12px;
+    border: 1.5px solid rgba(34, 211, 238, 0.58);
+    background: linear-gradient(180deg, rgba(16, 42, 46, 0.96), rgba(9, 21, 24, 0.98));
+    color: #ecfeff;
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    overflow: hidden;
+    cursor: pointer;
+    touch-action: none;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 6px;
+    white-space: nowrap;
+    box-shadow: 0 0 14px rgba(34, 211, 238, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: transform 0.08s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+  }
+
+  #shootBtn.charging {
+    transform: scale(0.97);
+    border-color: rgba(245, 158, 11, 0.92);
+    box-shadow: 0 0 18px rgba(245, 158, 11, 0.38);
+  }
+
+  #powerFill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: linear-gradient(90deg, #06b6d4 0%, #22d3ee 30%, #f59e0b 68%, #ef4444 100%);
+    opacity: 0.94;
+    pointer-events: none;
+    border-radius: 10px;
+  }
+
+  #shootLabel {
+    position: relative;
+    z-index: 2;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    pointer-events: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ---- Win Overlay ---- */
+  #overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(4, 9, 7, 0.76);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+    z-index: 20;
+  }
+
+  #overlay.show {
+    display: flex;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 280px;
+    background: linear-gradient(180deg, #1a2d24 0%, #0c1712 100%);
+    border: 1.5px solid rgba(236, 208, 141, 0.56);
+    border-radius: 16px;
+    padding: 14px 12px;
+    text-align: center;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+
+  .card-title {
+    margin: 0 0 2px;
+    font-size: 17px;
+    font-weight: 900;
+    color: var(--gold);
+    letter-spacing: 0.02em;
+  }
+
+  .card-sub {
+    margin: 0 0 10px;
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--cyan);
+    min-height: 13px;
+  }
+
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .metric {
+    background: rgba(0, 0, 0, 0.32);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 10px;
+    padding: 6px 4px;
+  }
+
+  .metric .k {
+    display: block;
+    font-size: 8px;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    font-weight: 700;
+  }
+
+  .metric .v {
+    display: block;
+    font-size: 16px;
+    font-weight: 900;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+    margin-top: 2px;
+  }
+
+  .mode-row {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+  }
+
+  .mode-pill {
+    flex: 1;
+    min-height: 36px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+
+  .mode-pill.active {
+    border-color: var(--gold);
+    background: rgba(236, 208, 141, 0.2);
+    color: var(--gold);
+  }
+
+  #playAgainBtn {
+    width: 100%;
+    min-height: 44px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #22d3ee 0%, #10b981 100%);
+    color: #052019;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    cursor: pointer;
+    touch-action: manipulation;
+    box-shadow: 0 6px 16px rgba(16, 185, 129, 0.34);
+  }
+
+  #playAgainBtn:active {
+    transform: scale(0.97);
+  }
+
+  /* ---- Ultra-Compact Watch Screens (<= 240px) ---- */
+  @media (max-width: 240px) {
+    #app {
+      padding: 2px;
+      gap: 2px;
+    }
+    #topbar {
+      padding: 2px 4px;
+      min-height: 24px;
+      border-radius: 7px;
+      gap: 2px;
+    }
+    .stats {
+      gap: 4px;
+    }
+    .stat-label {
+      font-size: 7.5px;
+    }
+    .stat-val {
+      font-size: 10.5px;
+    }
+    .mini-btn {
+      font-size: 8px;
+      padding: 3px 4px;
+      min-height: 20px;
+      border-radius: 5px;
+    }
+    #controls {
+      gap: 3px;
+    }
+    .aim-btn {
+      flex: 0 0 44px;
+      min-width: 44px;
+      min-height: 44px;
+      font-size: 14px;
+      border-radius: 10px;
+    }
+    #shootBtn {
+      font-size: 9.5px;
+      letter-spacing: 0.02em;
+      border-radius: 10px;
+      padding: 0 3px;
+    }
+    .label-long {
+      display: none;
+    }
+  }
+
+  .label-short {
+    display: none;
+  }
+
+  @media (max-width: 240px) {
+    .label-short {
+      display: inline;
+    }
+  }
+
+  /* Larger screens: comfortable framing */
+  @media (min-width: 540px) {
+    #app {
+      padding: 12px 16px 14px;
+      gap: 8px;
+    }
+    #topbar {
+      padding: 6px 12px;
+      min-height: 36px;
+    }
+    .stat-label {
+      font-size: 10px;
+    }
+    .stat-val {
+      font-size: 14px;
+    }
+    .mini-btn {
+      font-size: 11px;
+      padding: 5px 9px;
+      min-height: 28px;
+    }
+    #controls {
+      gap: 8px;
+    }
+    #shootBtn {
+      font-size: 13px;
+    }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="topbar" aria-label="Watch Pool scoreboard">
+    <div class="stats">
+      <span class="stat" title="Balls remaining">
+        <span class="stat-label"><span class="label-long">Left</span><span class="label-short">L</span></span>
+        <span class="stat-val accent" id="leftVal">6</span>
+      </span>
+      <span class="stat" title="Shots taken">
+        <span class="stat-label"><span class="label-long">Shots</span><span class="label-short">S</span></span>
+        <span class="stat-val" id="shotsVal">0</span>
+      </span>
+      <span class="stat" title="Best fewest shots">
+        <span class="stat-label"><span class="label-long">Best</span><span class="label-short">B</span></span>
+        <span class="stat-val" id="bestVal">–</span>
+      </span>
+    </div>
+    <div class="top-actions">
+      <button id="modeBtn" class="mini-btn active" type="button" aria-label="Switch mode">6-Ball</button>
+      <button id="muteBtn" class="mini-btn" type="button" aria-label="Toggle sound">SFX</button>
+      <button id="newBtn" class="mini-btn" type="button" aria-label="New rack">NEW</button>
+    </div>
+  </header>
+
+  <main id="stage">
+    <canvas id="poolCanvas" aria-label="Watch Pool billiards table"></canvas>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </main>
+
+  <footer id="controls" aria-label="Pool controls">
+    <button id="aimLeftBtn" class="aim-btn" type="button" aria-label="Aim left">◀</button>
+    <button id="shootBtn" type="button" aria-label="Hold to shoot">
+      <span id="powerFill"></span>
+      <span id="shootLabel"><span class="label-long">HOLD TO SHOOT</span><span class="label-short">HOLD SHOOT</span></span>
+    </button>
+    <button id="aimRightBtn" class="aim-btn" type="button" aria-label="Aim right">▶</button>
+  </footer>
+</div>
+
+<div id="overlay" role="dialog" aria-modal="true" aria-labelledby="overlayTitle">
+  <div class="card">
+    <h2 class="card-title" id="overlayTitle">Rack Cleared!</h2>
+    <div class="card-sub" id="overlaySub">Watch Pool</div>
+    <div class="card-grid">
+      <div class="metric">
+        <span class="k">Shots</span>
+        <span class="v" id="winShots">0</span>
+      </div>
+      <div class="metric">
+        <span class="k">Best</span>
+        <span class="v" id="winBest">–</span>
+      </div>
+      <div class="metric">
+        <span class="k">Streak</span>
+        <span class="v" id="winStreak">0</span>
+      </div>
+    </div>
+    <div class="mode-row">
+      <button id="pick6Btn" class="mode-pill active" type="button">6-Ball</button>
+      <button id="pick8Btn" class="mode-pill" type="button">8-Ball</button>
+    </div>
+    <button id="playAgainBtn" type="button">Play Again</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // =========================================================================
+  // PURE PHYSICS ENGINE (zero DOM dependencies — testable directly in Node.js)
+  // =========================================================================
+  const WatchPoolPhysics = {
+    TABLE_W: 240,
+    TABLE_H: 400,
+    RAIL: 22,
+    BALL_R: 9.5,
+    POCKET_CORNER_R: 17.5,
+    POCKET_SIDE_R: 15.5,
+    SUBSTEPS: 4,
+    RESTITUTION_BALL: 0.94,
+    RESTITUTION_RAIL: 0.80,
+    FRICTION_EXP: 0.9855,      // per 1/60s frame exponential roll damping
+    FRICTION_LINEAR: 6.5,      // px/s^2 steady cloth drag for crisp finish
+    SLEEP_SPEED: 4.0,          // px/s below which ball snaps to stop
+    MAX_SHOT_SPEED: 620,       // px/s
+    MIN_SHOT_SPEED: 110,       // px/s
+    KITCHEN_Y: 304,
+    FOOT_SPOT_Y: 118,
+
+    getBounds() {
+      return {
+        left: this.RAIL,
+        right: this.TABLE_W - this.RAIL,
+        top: this.RAIL,
+        bottom: this.TABLE_H - this.RAIL
+      };
+    },
+
+    getPockets() {
+      const r = this.RAIL;
+      const w = this.TABLE_W;
+      const h = this.TABLE_H;
+      const cr = this.POCKET_CORNER_R;
+      const sr = this.POCKET_SIDE_R;
+      return [
+        { x: r - 1,     y: r - 1,     r: cr, name: "TL" },
+        { x: w - r + 1, y: r - 1,     r: cr, name: "TR" },
+        { x: r - 4,     y: h * 0.5,   r: sr, name: "ML" },
+        { x: w - r + 4, y: h * 0.5,   r: sr, name: "MR" },
+        { x: r - 1,     y: h - r + 1, r: cr, name: "BL" },
+        { x: w - r + 1, y: h - r + 1, r: cr, name: "BR" }
+      ];
+    },
+
+    ballPalette: {
+      0: { fill: "#f6f3ea", dark: "#9c9689", hi: "#ffffff", stripe: false, label: "" },
+      1: { fill: "#f5c418", dark: "#8c6503", hi: "#fef08a", stripe: false, label: "1" },
+      2: { fill: "#1f5cd6", dark: "#0c2763", hi: "#93c5fd", stripe: false, label: "2" },
+      3: { fill: "#dc2626", dark: "#6b0e0e", hi: "#fca5a5", stripe: false, label: "3" },
+      4: { fill: "#6d28d9", dark: "#2e1065", hi: "#c4b5fd", stripe: true,  label: "4" },
+      5: { fill: "#ea580c", dark: "#6c2305", hi: "#fdba74", stripe: true,  label: "5" },
+      6: { fill: "#15803d", dark: "#053318", hi: "#86efac", stripe: true,  label: "6" },
+      7: { fill: "#991b1b", dark: "#450a0a", hi: "#fca5a5", stripe: false, label: "7" },
+      8: { fill: "#1c1c21", dark: "#040406", hi: "#71717a", stripe: false, label: "8" }
+    },
+
+    createRack(mode) {
+      const cx = this.TABLE_W * 0.5;
+      const d = this.BALL_R * 2 + 0.9;
+      const rowY = d * Math.sqrt(3) * 0.5;
+      const balls = [
+        {
+          id: 0,
+          isCue: true,
+          isEight: false,
+          x: cx,
+          y: this.KITCHEN_Y,
+          vx: 0,
+          vy: 0,
+          r: this.BALL_R,
+          pocketed: false,
+          dropping: false,
+          dropProgress: 0,
+          dropPocketX: 0,
+          dropPocketY: 0,
+          rollX: 0,
+          rollY: 0,
+          color: this.ballPalette[0].fill,
+          label: ""
+        }
+      ];
+
+      const makeObj = (id, x, y) => ({
+        id,
+        isCue: false,
+        isEight: id === 8,
+        x,
+        y,
+        vx: 0,
+        vy: 0,
+        r: this.BALL_R,
+        pocketed: false,
+        dropping: false,
+        dropProgress: 0,
+        dropPocketX: 0,
+        dropPocketY: 0,
+        rollX: (id * 0.7) % 1,
+        rollY: (id * 0.35) % 1,
+        color: this.ballPalette[id].fill,
+        label: this.ballPalette[id].label
+      });
+
+      const fy = this.FOOT_SPOT_Y;
+      if (mode === "8") {
+        // Compact 7-ball triangle/cluster with black 8-ball in the heart to sink last
+        const coords = [
+          [1, cx,           fy + rowY],
+          [2, cx - d * 0.5, fy],
+          [3, cx + d * 0.5, fy],
+          [4, cx - d,       fy - rowY],
+          [8, cx,           fy - rowY],
+          [5, cx + d,       fy - rowY],
+          [6, cx,           fy - rowY * 2]
+        ];
+        for (const [id, x, y] of coords) balls.push(makeObj(id, x, y));
+      } else {
+        // Default 6-ball fast wrist rack (3-row inverted triangle pointing at cue ball)
+        const coords = [
+          [1, cx,           fy + rowY],
+          [2, cx - d * 0.5, fy],
+          [3, cx + d * 0.5, fy],
+          [4, cx - d,       fy - rowY],
+          [5, cx,           fy - rowY],
+          [6, cx + d,       fy - rowY]
+        ];
+        for (const [id, x, y] of coords) balls.push(makeObj(id, x, y));
+      }
+
+      return balls;
+    },
+
+    countRemainingObjectBalls(balls) {
+      let n = 0;
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (!b.isCue && !b.pocketed) n++;
+      }
+      return n;
+    },
+
+    countRemainingNonEight(balls) {
+      let n = 0;
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (!b.isCue && !b.isEight && !b.pocketed && !b.dropping) n++;
+      }
+      return n;
+    },
+
+    isAnyMoving(balls) {
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.dropping) return true;
+        if (!b.pocketed && (b.vx !== 0 || b.vy !== 0)) return true;
+      }
+      return false;
+    },
+
+    findSafeSpot(balls, targetX, targetY, excludeId) {
+      const b = this.getBounds();
+      const minX = b.left + this.BALL_R + 2;
+      const maxX = b.right - this.BALL_R - 2;
+      const minY = b.top + this.BALL_R + 2;
+      const maxY = b.bottom - this.BALL_R - 2;
+      const offsets = [
+        [0, 0], [22, 0], [-22, 0], [0, 22], [0, -22],
+        [44, 0], [-44, 0], [22, -22], [-22, -22], [22, 22], [-22, 22]
+      ];
+      const minDistSq = (this.BALL_R * 2 + 1.5) * (this.BALL_R * 2 + 1.5);
+
+      for (let k = 0; k < offsets.length; k++) {
+        const x = Math.max(minX, Math.min(maxX, targetX + offsets[k][0]));
+        const y = Math.max(minY, Math.min(maxY, targetY + offsets[k][1]));
+        let ok = true;
+        for (let i = 0; i < balls.length; i++) {
+          const other = balls[i];
+          if (other.id === excludeId || other.pocketed || other.dropping) continue;
+          const dx = x - other.x;
+          const dy = y - other.y;
+          if (dx * dx + dy * dy < minDistSq) {
+            ok = false;
+            break;
+          }
+        }
+        if (ok) return { x, y };
+      }
+      return {
+        x: Math.max(minX, Math.min(maxX, targetX)),
+        y: Math.max(minY, Math.min(maxY, targetY))
+      };
+    },
+
+    respotBall(balls, ball, targetX, targetY) {
+      const spot = this.findSafeSpot(balls, targetX, targetY, ball.id);
+      ball.x = spot.x;
+      ball.y = spot.y;
+      ball.vx = 0;
+      ball.vy = 0;
+      ball.pocketed = false;
+      ball.dropping = false;
+      ball.dropProgress = 0;
+    },
+
+    shootCueBall(balls, angle, power01) {
+      const cue = balls.find((b) => b.isCue);
+      if (!cue || cue.pocketed || cue.dropping) return false;
+      const p = Math.max(0.08, Math.min(1, power01));
+      const speed = this.MIN_SHOT_SPEED + (this.MAX_SHOT_SPEED - this.MIN_SHOT_SPEED) * p;
+      cue.vx = Math.cos(angle) * speed;
+      cue.vy = Math.sin(angle) * speed;
+      return true;
+    },
+
+    step(balls, dt, mode) {
+      const clampedDt = Math.min(0.05, Math.max(0, dt));
+      const events = {
+        ballHits: [],
+        railHits: [],
+        hitPoints: [],
+        railPoints: [],
+        pocketed: [],
+        scratched: false,
+        earlyEight: false,
+        won: false
+      };
+
+      // Update drop animations first
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.dropping) {
+          b.dropProgress += clampedDt * 5.2;
+          b.x += (b.dropPocketX - b.x) * Math.min(1, clampedDt * 18);
+          b.y += (b.dropPocketY - b.y) * Math.min(1, clampedDt * 18);
+          if (b.dropProgress >= 1) {
+            b.dropping = false;
+            b.pocketed = true;
+            b.vx = 0;
+            b.vy = 0;
+            if (b.isCue) {
+              events.scratched = true;
+            } else if (mode === "8" && b.isEight && this.countRemainingNonEight(balls) > 0) {
+              events.earlyEight = true;
+              this.respotBall(balls, b, this.TABLE_W * 0.5, this.FOOT_SPOT_Y);
+            } else {
+              events.pocketed.push(b.id);
+            }
+          }
+        }
+      }
+
+      const bounds = this.getBounds();
+      const pockets = this.getPockets();
+      const subDt = clampedDt / this.SUBSTEPS;
+      const dragPow = Math.pow(this.FRICTION_EXP, subDt * 60);
+
+      for (let s = 0; s < this.SUBSTEPS; s++) {
+        // Integrate positions & gentle rolling phase
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          if (b.pocketed || b.dropping) continue;
+          const dxStep = b.vx * subDt;
+          const dyStep = b.vy * subDt;
+          b.x += dxStep;
+          b.y += dyStep;
+          b.rollX = (b.rollX || 0) + dxStep / (Math.PI * 2 * b.r);
+          b.rollY = (b.rollY || 0) + dyStep / (Math.PI * 2 * b.r);
+        }
+
+        // Check pocket captures
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          if (b.pocketed || b.dropping) continue;
+          for (let p = 0; p < pockets.length; p++) {
+            const pk = pockets[p];
+            const dx = b.x - pk.x;
+            const dy = b.y - pk.y;
+            if (dx * dx + dy * dy <= pk.r * pk.r) {
+              b.dropping = true;
+              b.dropProgress = 0;
+              b.dropPocketX = pk.x;
+              b.dropPocketY = pk.y;
+              b.vx = 0;
+              b.vy = 0;
+              break;
+            }
+          }
+        }
+
+        // Rail cushion bounces
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          if (b.pocketed || b.dropping) continue;
+
+          if (b.x - b.r < bounds.left) {
+            b.x = bounds.left + b.r;
+            if (b.vx < 0) {
+              const spd = Math.abs(b.vx);
+              b.vx = -b.vx * this.RESTITUTION_RAIL;
+              if (spd > 15) {
+                events.railHits.push(spd);
+                events.railPoints.push({ x: bounds.left, y: b.y, spd });
+              }
+            }
+          } else if (b.x + b.r > bounds.right) {
+            b.x = bounds.right - b.r;
+            if (b.vx > 0) {
+              const spd = Math.abs(b.vx);
+              b.vx = -b.vx * this.RESTITUTION_RAIL;
+              if (spd > 15) {
+                events.railHits.push(spd);
+                events.railPoints.push({ x: bounds.right, y: b.y, spd });
+              }
+            }
+          }
+
+          if (b.y - b.r < bounds.top) {
+            b.y = bounds.top + b.r;
+            if (b.vy < 0) {
+              const spd = Math.abs(b.vy);
+              b.vy = -b.vy * this.RESTITUTION_RAIL;
+              if (spd > 15) {
+                events.railHits.push(spd);
+                events.railPoints.push({ x: b.x, y: bounds.top, spd });
+              }
+            }
+          } else if (b.y + b.r > bounds.bottom) {
+            b.y = bounds.bottom - b.r;
+            if (b.vy > 0) {
+              const spd = Math.abs(b.vy);
+              b.vy = -b.vy * this.RESTITUTION_RAIL;
+              if (spd > 15) {
+                events.railHits.push(spd);
+                events.railPoints.push({ x: b.x, y: bounds.bottom, spd });
+              }
+            }
+          }
+        }
+
+        // Pairwise elastic ball-ball collisions (equal mass)
+        for (let i = 0; i < balls.length; i++) {
+          const a = balls[i];
+          if (a.pocketed || a.dropping) continue;
+          for (let j = i + 1; j < balls.length; j++) {
+            const b = balls[j];
+            if (b.pocketed || b.dropping) continue;
+
+            const dx = b.x - a.x;
+            const dy = b.y - a.y;
+            const minDist = a.r + b.r;
+            const distSq = dx * dx + dy * dy;
+
+            if (distSq < minDist * minDist) {
+              const dist = Math.sqrt(distSq) || 0.0001;
+              const nx = dx / dist;
+              const ny = dy / dist;
+
+              // Positional separation to prevent sticking/overlap
+              const overlap = (minDist - dist) * 0.501;
+              a.x -= nx * overlap;
+              a.y -= ny * overlap;
+              b.x += nx * overlap;
+              b.y += ny * overlap;
+
+              // Velocity impulse along contact normal
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const relNormal = rvx * nx + rvy * ny;
+
+              if (relNormal < 0) {
+                const jImp = -(1 + this.RESTITUTION_BALL) * relNormal * 0.5;
+                a.vx -= jImp * nx;
+                a.vy -= jImp * ny;
+                b.vx += jImp * nx;
+                b.vy += jImp * ny;
+                const impact = Math.abs(relNormal);
+                if (impact > 12) {
+                  events.ballHits.push(impact);
+                  events.hitPoints.push({
+                    x: (a.x + b.x) * 0.5,
+                    y: (a.y + b.y) * 0.5,
+                    spd: impact
+                  });
+                }
+              }
+            }
+          }
+        }
+
+        // Rolling friction & sleep detection
+        for (let i = 0; i < balls.length; i++) {
+          const b = balls[i];
+          if (b.pocketed || b.dropping) continue;
+          b.vx *= dragPow;
+          b.vy *= dragPow;
+
+          const spd = Math.hypot(b.vx, b.vy);
+          if (spd > 0) {
+            const nextSpd = Math.max(0, spd - this.FRICTION_LINEAR * subDt);
+            if (nextSpd < this.SLEEP_SPEED) {
+              b.vx = 0;
+              b.vy = 0;
+            } else {
+              const scale = nextSpd / spd;
+              b.vx *= scale;
+              b.vy *= scale;
+            }
+          }
+        }
+      }
+
+      if (this.countRemainingObjectBalls(balls) === 0 && !this.isAnyMoving(balls)) {
+        events.won = true;
+      }
+
+      return events;
+    },
+
+    computeAimPreview(balls, angle) {
+      const cue = balls.find((b) => b.isCue);
+      if (!cue || cue.pocketed || cue.dropping) return null;
+
+      const dx = Math.cos(angle);
+      const dy = Math.sin(angle);
+      const bounds = this.getBounds();
+      const r = this.BALL_R;
+
+      let bestT = Infinity;
+      let hitType = "rail";
+      let hitBall = null;
+
+      if (dx > 1e-6) bestT = Math.min(bestT, (bounds.right - r - cue.x) / dx);
+      if (dx < -1e-6) bestT = Math.min(bestT, (bounds.left + r - cue.x) / dx);
+      if (dy > 1e-6) bestT = Math.min(bestT, (bounds.bottom - r - cue.y) / dy);
+      if (dy < -1e-6) bestT = Math.min(bestT, (bounds.top + r - cue.y) / dy);
+
+      const sumR = r * 2;
+      const sumRSq = sumR * sumR;
+
+      for (let i = 0; i < balls.length; i++) {
+        const b = balls[i];
+        if (b.isCue || b.pocketed || b.dropping) continue;
+        const ocX = b.x - cue.x;
+        const ocY = b.y - cue.y;
+        const proj = ocX * dx + ocY * dy;
+        if (proj <= 0) continue;
+        const perpSq = (ocX * ocX + ocY * ocY) - proj * proj;
+        if (perpSq >= sumRSq) continue;
+        const t = proj - Math.sqrt(sumRSq - perpSq);
+        if (t >= 0 && t < bestT) {
+          bestT = t;
+          hitType = "ball";
+          hitBall = b;
+        }
+      }
+
+      if (!isFinite(bestT)) return null;
+      const gx = cue.x + dx * bestT;
+      const gy = cue.y + dy * bestT;
+
+      const result = {
+        startX: cue.x,
+        startY: cue.y,
+        ghostX: gx,
+        ghostY: gy,
+        hitType,
+        targetDirX: 0,
+        targetDirY: 0,
+        cueDeflectX: 0,
+        cueDeflectY: 0,
+        targetBall: hitBall
+      };
+
+      if (hitBall) {
+        const nx = hitBall.x - gx;
+        const ny = hitBall.y - gy;
+        const nLen = Math.hypot(nx, ny) || 1;
+        const tx = nx / nLen;
+        const ty = ny / nLen;
+        result.targetDirX = tx;
+        result.targetDirY = ty;
+
+        // Tangent deflection direction for cue ball preview
+        const dot = dx * tx + dy * ty;
+        const defX = dx - tx * dot;
+        const defY = dy - ty * dot;
+        const dLen = Math.hypot(defX, defY);
+        if (dLen > 0.08) {
+          result.cueDeflectX = defX / dLen;
+          result.cueDeflectY = defY / dLen;
+        }
+      }
+
+      return result;
+    }
+  };
+
+  // =========================================================================
+  // TINY PROCEDURAL WEB AUDIO SFX (wrapped safely for watch WebKit)
+  // =========================================================================
+  let audioCtx = null;
+  let muted = false;
+
+  function ensureAudio() {
+    if (muted) return null;
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      if (!audioCtx) audioCtx = new Ctx();
+      if (audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function playTone(freqStart, freqEnd, duration, vol, type) {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freqStart, now);
+      if (freqEnd !== freqStart) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
+      }
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(vol, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + duration + 0.01);
+    } catch (_) {}
+  }
+
+  const SFX = {
+    cue(power01) {
+      const v = 0.08 + power01 * 0.14;
+      playTone(210 + power01 * 80, 95, 0.065, v, "triangle");
+    },
+    clack(impact) {
+      const norm = Math.min(1, impact / 420);
+      playTone(1350 + norm * 500, 620, 0.04, 0.025 + norm * 0.085, "sine");
+    },
+    rail(speed) {
+      const norm = Math.min(1, speed / 420);
+      playTone(145, 72, 0.06, 0.02 + norm * 0.07, "triangle");
+    },
+    pocket() {
+      playTone(520, 260, 0.09, 0.11, "sine");
+      setTimeout(() => playTone(190, 95, 0.12, 0.08, "triangle"), 55);
+    },
+    scratch() {
+      playTone(260, 140, 0.14, 0.11, "sawtooth");
+    },
+    win() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, idx) => {
+        setTimeout(() => playTone(n, n, 0.16, 0.09, "triangle"), idx * 80);
+      });
+    }
+  };
+
+  // =========================================================================
+  // PERSISTENCE (localStorage safely wrapped)
+  // =========================================================================
+  const BEST_KEY = "watchPool_best_v1";
+
+  function loadBestScores() {
+    const defaults = { "6": null, "8": null };
+    try {
+      const raw = window.localStorage.getItem(BEST_KEY);
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      return {
+        "6": typeof parsed["6"] === "number" ? parsed["6"] : null,
+        "8": typeof parsed["8"] === "number" ? parsed["8"] : null
+      };
+    } catch (_) {
+      return defaults;
+    }
+  }
+
+  function saveBestScores(scores) {
+    try {
+      window.localStorage.setItem(BEST_KEY, JSON.stringify(scores));
+    } catch (_) {}
+  }
+
+  // =========================================================================
+  // PRE-BAKED PROCEDURAL TABLE TEXTURES (zero per-frame texture cost!)
+  // =========================================================================
+  const LAMP_X = WatchPoolPhysics.TABLE_W * 0.5;
+  const LAMP_Y = WatchPoolPhysics.TABLE_H * 0.43;
+
+  function makeSeededRand(seed) {
+    let s = seed >>> 0;
+    return function () {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+  }
+
+  function roundRectPath(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.lineTo(x + w - r, y);
+    c.quadraticCurveTo(x + w, y, x + w, y + r);
+    c.lineTo(x + w, y + h - r);
+    c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    c.lineTo(x + r, y + h);
+    c.quadraticCurveTo(x, y + h, x, y + h - r);
+    c.lineTo(x, y + r);
+    c.quadraticCurveTo(x, y, x + r, y);
+    c.closePath();
+  }
+
+  let tableCacheCanvas = null;
+
+  function bakeTableTexture() {
+    const W = WatchPoolPhysics.TABLE_W;
+    const H = WatchPoolPhysics.TABLE_H;
+    const R = WatchPoolPhysics.RAIL;
+    const b = WatchPoolPhysics.getBounds();
+    const pockets = WatchPoolPhysics.getPockets();
+    const BAKE = 2; // 480x800 crisp offscreen buffer
+
+    const off = document.createElement("canvas");
+    off.width = W * BAKE;
+    off.height = H * BAKE;
+    const tc = off.getContext("2d");
+    tc.scale(BAKE, BAKE);
+
+    const rand = makeSeededRand(20261230);
+
+    // 1. Richly grained walnut/mahogany outer cabinet frame
+    tc.save();
+    roundRectPath(tc, 0, 0, W, H, 18);
+    tc.clip();
+
+    const woodBase = tc.createLinearGradient(0, 0, W, H);
+    woodBase.addColorStop(0, "#6d3f22");
+    woodBase.addColorStop(0.28, "#4f2b15");
+    woodBase.addColorStop(0.62, "#3a1e0e");
+    woodBase.addColorStop(1, "#251207");
+    tc.fillStyle = woodBase;
+    tc.fillRect(0, 0, W, H);
+
+    // Vertical/cathedral wood grain streaks
+    for (let i = 0; i < 68; i++) {
+      const gx = (i / 68) * W + (rand() - 0.5) * 4;
+      const alpha = 0.045 + rand() * 0.095;
+      tc.strokeStyle = rand() > 0.35
+        ? `rgba(22, 9, 3, ${alpha})`
+        : `rgba(176, 114, 64, ${alpha * 0.65})`;
+      tc.lineWidth = 0.6 + rand() * 1.4;
+      tc.beginPath();
+      const freq = 0.012 + rand() * 0.018;
+      const amp = 1.2 + rand() * 2.8;
+      const phase = rand() * Math.PI * 2;
+      for (let y = 0; y <= H; y += 16) {
+        const wx = gx + Math.sin(y * freq + phase) * amp;
+        if (y === 0) tc.moveTo(wx, y);
+        else tc.lineTo(wx, y);
+      }
+      tc.stroke();
+    }
+
+    // Subtle horizontal wood grain along top & bottom rails
+    for (let i = 0; i < 18; i++) {
+      const gy = (i < 9 ? i * 2.6 : H - 23 + (i - 9) * 2.6);
+      tc.strokeStyle = i % 2 === 0
+        ? "rgba(18, 7, 2, 0.16)"
+        : "rgba(188, 126, 72, 0.09)";
+      tc.lineWidth = 0.9;
+      tc.beginPath();
+      tc.moveTo(0, gy);
+      tc.bezierCurveTo(W * 0.33, gy + (rand() - 0.5) * 3, W * 0.66, gy + (rand() - 0.5) * 3, W, gy);
+      tc.stroke();
+    }
+
+    // Satin overhead sheen across frame
+    const frameSheen = tc.createRadialGradient(LAMP_X, LAMP_Y, 10, LAMP_X, LAMP_Y, H * 0.62);
+    frameSheen.addColorStop(0, "rgba(255, 224, 170, 0.13)");
+    frameSheen.addColorStop(0.55, "rgba(255, 210, 150, 0.03)");
+    frameSheen.addColorStop(1, "rgba(0, 0, 0, 0.34)");
+    tc.fillStyle = frameSheen;
+    tc.fillRect(0, 0, W, H);
+    tc.restore();
+
+    // Chamfered outer satin rim
+    roundRectPath(tc, 1, 1, W - 2, H - 2, 17.5);
+    tc.strokeStyle = "rgba(244, 210, 145, 0.32)";
+    tc.lineWidth = 1.4;
+    tc.stroke();
+
+    roundRectPath(tc, 2.5, 2.5, W - 5, H - 5, 16);
+    tc.strokeStyle = "rgba(20, 8, 2, 0.55)";
+    tc.lineWidth = 1.0;
+    tc.stroke();
+
+    // 2. Brushed brass corner castings with rivets
+    const drawCornerCasting = (points, rivets) => {
+      tc.save();
+      tc.lineCap = "round";
+      tc.lineJoin = "round";
+      const bg = tc.createLinearGradient(points[0], points[1], points[4], points[5]);
+      bg.addColorStop(0, "#f5dfa0");
+      bg.addColorStop(0.28, "#c89b46");
+      bg.addColorStop(0.55, "#7e5a1d");
+      bg.addColorStop(0.82, "#e5c372");
+      bg.addColorStop(1, "#9a7128");
+
+      // Drop shadow
+      tc.beginPath();
+      tc.moveTo(points[0], points[1] + 1);
+      tc.quadraticCurveTo(points[2], points[3] + 1, points[4], points[5] + 1);
+      tc.strokeStyle = "rgba(0, 0, 0, 0.45)";
+      tc.lineWidth = 6.2;
+      tc.stroke();
+
+      // Main brass casting
+      tc.beginPath();
+      tc.moveTo(points[0], points[1]);
+      tc.quadraticCurveTo(points[2], points[3], points[4], points[5]);
+      tc.strokeStyle = bg;
+      tc.lineWidth = 4.8;
+      tc.stroke();
+
+      // Crisp specular highlight line
+      tc.beginPath();
+      tc.moveTo(points[0], points[1]);
+      tc.quadraticCurveTo(points[2], points[3], points[4], points[5]);
+      tc.strokeStyle = "rgba(255, 248, 214, 0.55)";
+      tc.lineWidth = 1.1;
+      tc.stroke();
+
+      // Brass rivet heads
+      for (const [rx, ry] of rivets) {
+        tc.beginPath();
+        tc.arc(rx, ry, 1.15, 0, Math.PI * 2);
+        tc.fillStyle = "#5a3d0f";
+        tc.fill();
+        tc.beginPath();
+        tc.arc(rx - 0.3, ry - 0.3, 0.55, 0, Math.PI * 2);
+        tc.fillStyle = "#fff3c4";
+        tc.fill();
+      }
+      tc.restore();
+    };
+
+    drawCornerCasting([4, 29, 4, 4, 29, 4], [[6.5, 22], [22, 6.5], [10.5, 10.5]]);
+    drawCornerCasting([W - 29, 4, W - 4, 4, W - 4, 29], [[W - 22, 6.5], [W - 6.5, 22], [W - 10.5, 10.5]]);
+    drawCornerCasting([4, H - 29, 4, H - 4, 29, H - 4], [[6.5, H - 22], [22, H - 6.5], [10.5, H - 10.5]]);
+    drawCornerCasting([W - 29, H - 4, W - 4, H - 4, W - 4, H - 29], [[W - 22, H - 6.5], [W - 6.5, H - 22], [W - 10.5, H - 10.5]]);
+
+    // 3. Rail mother-of-pearl / brass diamond sights
+    const drawDiamond = (cx, cy) => {
+      tc.save();
+      tc.translate(cx, cy);
+      tc.rotate(Math.PI / 4);
+      tc.fillStyle = "rgba(0,0,0,0.45)";
+      tc.fillRect(-1.7, -1.4, 3.6, 3.6);
+      const dg = tc.createLinearGradient(-1.8, -1.8, 1.8, 1.8);
+      dg.addColorStop(0, "#fff8db");
+      dg.addColorStop(0.5, "#dfc077");
+      dg.addColorStop(1, "#8f6b24");
+      tc.fillStyle = dg;
+      tc.fillRect(-1.6, -1.6, 3.2, 3.2);
+      tc.restore();
+    };
+    [W * 0.28, W * 0.5, W * 0.72].forEach((sx) => {
+      drawDiamond(sx, 10.5);
+      drawDiamond(sx, H - 10.5);
+    });
+    [H * 0.27, H * 0.73].forEach((sy) => {
+      drawDiamond(10.5, sy);
+      drawDiamond(W - 10.5, sy);
+    });
+
+    // 4. Beveled emerald cushion lip
+    roundRectPath(tc, R - 4.5, R - 4.5, (b.right - b.left) + 9, (b.bottom - b.top) + 9, 9.5);
+    const cushGrad = tc.createLinearGradient(R - 4, R - 4, W - R + 4, H - R + 4);
+    cushGrad.addColorStop(0, "#126b46");
+    cushGrad.addColorStop(0.5, "#0a4c30");
+    cushGrad.addColorStop(1, "#053320");
+    tc.fillStyle = cushGrad;
+    tc.fill();
+
+    // Subtle brass trim line separating wood & cushion rubber
+    roundRectPath(tc, R - 4.8, R - 4.8, (b.right - b.left) + 9.6, (b.bottom - b.top) + 9.6, 9.8);
+    tc.strokeStyle = "rgba(18, 9, 3, 0.75)";
+    tc.lineWidth = 1.2;
+    tc.stroke();
+
+    // 5. Lush woven wool baize (tournament emerald felt)
+    tc.save();
+    roundRectPath(tc, b.left, b.top, b.right - b.left, b.bottom - b.top, 6);
+    tc.clip();
+
+    const feltBase = tc.createRadialGradient(LAMP_X, LAMP_Y, 12, LAMP_X, LAMP_Y, H * 0.56);
+    feltBase.addColorStop(0, "#1b8e5a");
+    feltBase.addColorStop(0.38, "#127246");
+    feltBase.addColorStop(0.76, "#0b5434");
+    feltBase.addColorStop(1, "#063621");
+    tc.fillStyle = feltBase;
+    tc.fillRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
+
+    // Pre-baked diagonal wool baize micro-weave tile
+    const weaveCanvas = document.createElement("canvas");
+    weaveCanvas.width = 24;
+    weaveCanvas.height = 24;
+    const wc = weaveCanvas.getContext("2d");
+    const wr = makeSeededRand(994411);
+    for (let y = 0; y < 24; y++) {
+      for (let x = 0; x < 24; x++) {
+        const checker = ((x + y) & 1) === 0;
+        const n = wr();
+        if (checker) {
+          wc.fillStyle = `rgba(255, 255, 235, ${0.015 + n * 0.025})`;
+        } else {
+          wc.fillStyle = `rgba(0, 18, 10, ${0.025 + n * 0.035})`;
+        }
+        wc.fillRect(x, y, 1, 1);
+      }
+    }
+    const weavePat = tc.createPattern(weaveCanvas, "repeat");
+    tc.fillStyle = weavePat;
+    tc.fillRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
+
+    // Subtle organic nap speckles for tactile wool depth
+    for (let i = 0; i < 650; i++) {
+      const fx = b.left + rand() * (b.right - b.left);
+      const fy = b.top + rand() * (b.bottom - b.top);
+      const bright = rand() > 0.52;
+      tc.fillStyle = bright
+        ? `rgba(180, 245, 200, ${0.02 + rand() * 0.04})`
+        : `rgba(0, 22, 12, ${0.03 + rand() * 0.05})`;
+      tc.fillRect(fx, fy, 1.1, 0.9);
+    }
+
+    // Overhead warm billiard-lamp light pool
+    const lampPool = tc.createRadialGradient(LAMP_X, LAMP_Y, 8, LAMP_X, LAMP_Y, 155);
+    lampPool.addColorStop(0, "rgba(255, 248, 208, 0.19)");
+    lampPool.addColorStop(0.45, "rgba(255, 238, 175, 0.06)");
+    lampPool.addColorStop(1, "rgba(0, 0, 0, 0)");
+    tc.fillStyle = lampPool;
+    tc.fillRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
+
+    // Corner vignette darkening inside playfield
+    const vig = tc.createRadialGradient(LAMP_X, LAMP_Y, 85, LAMP_X, LAMP_Y, 225);
+    vig.addColorStop(0, "rgba(0, 0, 0, 0)");
+    vig.addColorStop(1, "rgba(0, 12, 7, 0.34)");
+    tc.fillStyle = vig;
+    tc.fillRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
+
+    // Crisp kitchen baulk line & spots
+    tc.strokeStyle = "rgba(244, 248, 240, 0.18)";
+    tc.lineWidth = 0.9;
+    tc.beginPath();
+    tc.moveTo(b.left + 4, WatchPoolPhysics.KITCHEN_Y);
+    tc.lineTo(b.right - 4, WatchPoolPhysics.KITCHEN_Y);
+    tc.stroke();
+
+    // Head spot
+    tc.fillStyle = "rgba(244, 248, 240, 0.28)";
+    tc.beginPath();
+    tc.arc(W * 0.5, WatchPoolPhysics.KITCHEN_Y, 2.2, 0, Math.PI * 2);
+    tc.fill();
+
+    // Foot spot delicate target ring
+    tc.strokeStyle = "rgba(244, 248, 240, 0.26)";
+    tc.lineWidth = 0.8;
+    tc.beginPath();
+    tc.arc(W * 0.5, WatchPoolPhysics.FOOT_SPOT_Y, 4.2, 0, Math.PI * 2);
+    tc.stroke();
+    tc.fillStyle = "rgba(244, 248, 240, 0.35)";
+    tc.beginPath();
+    tc.arc(W * 0.5, WatchPoolPhysics.FOOT_SPOT_Y, 1.5, 0, Math.PI * 2);
+    tc.fill();
+
+    // Directional cushion inner drop shadows
+    const topSh = tc.createLinearGradient(0, b.top, 0, b.top + 8);
+    topSh.addColorStop(0, "rgba(0, 0, 0, 0.52)");
+    topSh.addColorStop(1, "rgba(0, 0, 0, 0)");
+    tc.fillStyle = topSh;
+    tc.fillRect(b.left, b.top, b.right - b.left, 8);
+
+    const leftSh = tc.createLinearGradient(b.left, 0, b.left + 7, 0);
+    leftSh.addColorStop(0, "rgba(0, 0, 0, 0.44)");
+    leftSh.addColorStop(1, "rgba(0, 0, 0, 0)");
+    tc.fillStyle = leftSh;
+    tc.fillRect(b.left, b.top, 7, b.bottom - b.top);
+
+    const rightSh = tc.createLinearGradient(b.right - 7, 0, b.right, 0);
+    rightSh.addColorStop(0, "rgba(0, 0, 0, 0)");
+    rightSh.addColorStop(1, "rgba(0, 0, 0, 0.44)");
+    tc.fillStyle = rightSh;
+    tc.fillRect(b.right - 7, b.top, 7, b.bottom - b.top);
+
+    const botSh = tc.createLinearGradient(0, b.bottom - 7, 0, b.bottom);
+    botSh.addColorStop(0, "rgba(0, 0, 0, 0)");
+    botSh.addColorStop(1, "rgba(0, 0, 0, 0.42)");
+    tc.fillStyle = botSh;
+    tc.fillRect(b.left, b.bottom - 7, b.right - b.left, 7);
+
+    tc.restore();
+
+    // 6. Stitched leather pocket drop-ins
+    for (let i = 0; i < pockets.length; i++) {
+      const pk = pockets[i];
+      tc.save();
+
+      // Saddle leather outer collar
+      const lg = tc.createRadialGradient(pk.x, pk.y, pk.r - 1, pk.x, pk.y, pk.r + 4.4);
+      lg.addColorStop(0, "#1d0f07");
+      lg.addColorStop(0.55, "#422413");
+      lg.addColorStop(1, "#1a0c05");
+      tc.beginPath();
+      tc.arc(pk.x, pk.y, pk.r + 3.8, 0, Math.PI * 2);
+      tc.fillStyle = lg;
+      tc.fill();
+
+      // Tan leather saddle stitches
+      tc.setLineDash([2.2, 2.8]);
+      tc.strokeStyle = "rgba(216, 174, 118, 0.58)";
+      tc.lineWidth = 0.85;
+      tc.beginPath();
+      tc.arc(pk.x, pk.y, pk.r + 2.3, 0, Math.PI * 2);
+      tc.stroke();
+      tc.setLineDash([]);
+
+      // Deep dark pocket throat
+      const pGrad = tc.createRadialGradient(pk.x, pk.y, 1.5, pk.x, pk.y, pk.r);
+      pGrad.addColorStop(0, "#000000");
+      pGrad.addColorStop(0.68, "#050404");
+      pGrad.addColorStop(0.92, "#19110b");
+      pGrad.addColorStop(1, "#2f1e12");
+      tc.beginPath();
+      tc.arc(pk.x, pk.y, pk.r, 0, Math.PI * 2);
+      tc.fillStyle = pGrad;
+      tc.fill();
+
+      // Subtle inner pocket crescent rim glint
+      tc.beginPath();
+      tc.arc(pk.x, pk.y, pk.r - 0.6, Math.PI * 0.15, Math.PI * 0.85);
+      tc.strokeStyle = "rgba(255, 220, 175, 0.14)";
+      tc.lineWidth = 1.0;
+      tc.stroke();
+
+      tc.restore();
+    }
+
+    tableCacheCanvas = off;
+  }
+
+  // =========================================================================
+  // GAME STATE, PARTICLES & DOM REFERENCES
+  // =========================================================================
+  const canvas = document.getElementById("poolCanvas");
+  const ctx = canvas.getContext("2d");
+  const stage = document.getElementById("stage");
+  const leftVal = document.getElementById("leftVal");
+  const shotsVal = document.getElementById("shotsVal");
+  const bestVal = document.getElementById("bestVal");
+  const modeBtn = document.getElementById("modeBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const newBtn = document.getElementById("newBtn");
+  const aimLeftBtn = document.getElementById("aimLeftBtn");
+  const aimRightBtn = document.getElementById("aimRightBtn");
+  const shootBtn = document.getElementById("shootBtn");
+  const powerFill = document.getElementById("powerFill");
+  const toastEl = document.getElementById("toast");
+  const overlay = document.getElementById("overlay");
+  const overlayTitle = document.getElementById("overlayTitle");
+  const overlaySub = document.getElementById("overlaySub");
+  const winShots = document.getElementById("winShots");
+  const winBest = document.getElementById("winBest");
+  const winStreak = document.getElementById("winStreak");
+  const pick6Btn = document.getElementById("pick6Btn");
+  const pick8Btn = document.getElementById("pick8Btn");
+  const playAgainBtn = document.getElementById("playAgainBtn");
+
+  let mode = "6";
+  let bestScores = loadBestScores();
+  let balls = WatchPoolPhysics.createRack(mode);
+  let shots = 0;
+  let streak = 0;
+  let ballsSunkThisTurn = 0;
+  let scratchedThisTurn = false;
+  let turnActive = false;
+  let gameWon = false;
+
+  let aimAngle = -Math.PI / 2;
+  let charging = false;
+  let chargePower = 0;
+  let chargeDir = 1;
+  let strikeAnim = 0;       // brief cue follow-through flash on release
+  let strikeAngle = -Math.PI / 2;
+  let aimHoldDir = 0;
+  let draggingAim = false;
+  let lastFrameTime = 0;
+  let rafId = null;
+  let toastTimer = null;
+
+  // Lightweight particle pool for chalk puffs & impact flashes
+  const particles = [];
+  const ripples = [];
+
+  let renderScale = 1;
+  let dpr = 1;
+
+  function spawnChalkPuff(x, y, angle, power01) {
+    const count = 7;
+    const backX = -Math.cos(angle);
+    const backY = -Math.sin(angle);
+    for (let i = 0; i < count; i++) {
+      const spread = (Math.random() - 0.5) * 1.4;
+      const spd = 12 + Math.random() * (28 + power01 * 28);
+      const a = Math.atan2(backY, backX) + spread;
+      particles.push({
+        x: x + backX * (WatchPoolPhysics.BALL_R + 1),
+        y: y + backY * (WatchPoolPhysics.BALL_R + 1),
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd,
+        r: 1.4 + Math.random() * 2.2,
+        life: 1,
+        decay: 2.2 + Math.random() * 1.2,
+        color: i % 3 === 0 ? "rgba(186, 230, 253," : "rgba(248, 250, 252,"
+      });
+    }
+    if (particles.length > 64) particles.splice(0, particles.length - 64);
+  }
+
+  function spawnImpactFlash(x, y, speed) {
+    const norm = Math.min(1, speed / 420);
+    ripples.push({
+      x,
+      y,
+      r: 2.5,
+      maxR: 9 + norm * 11,
+      life: 1,
+      color: "255, 244, 196"
+    });
+    if (ripples.length > 16) ripples.shift();
+  }
+
+  function showToast(msg, isWarn) {
+    toastEl.textContent = msg;
+    toastEl.className = isWarn ? "show warn" : "show";
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      toastEl.className = isWarn ? "warn" : "";
+    }, 1250);
+  }
+
+  function updateHUD() {
+    const left = WatchPoolPhysics.countRemainingObjectBalls(balls);
+    leftVal.textContent = String(left);
+    shotsVal.textContent = String(shots);
+    const best = bestScores[mode];
+    bestVal.textContent = best === null ? "–" : String(best);
+    modeBtn.textContent = mode === "6" ? "6-Ball" : "8-Ball";
+    muteBtn.textContent = muted ? "OFF" : "SFX";
+    muteBtn.classList.toggle("active", !muted);
+
+    const locked = turnActive || gameWon;
+    aimLeftBtn.disabled = locked;
+    aimRightBtn.disabled = locked;
+    shootBtn.disabled = locked;
+  }
+
+  function resetRack(nextMode) {
+    if (nextMode) mode = nextMode;
+    balls = WatchPoolPhysics.createRack(mode);
+    particles.length = 0;
+    ripples.length = 0;
+    shots = 0;
+    streak = 0;
+    ballsSunkThisTurn = 0;
+    scratchedThisTurn = false;
+    turnActive = false;
+    gameWon = false;
+    charging = false;
+    chargePower = 0;
+    strikeAnim = 0;
+    aimHoldDir = 0;
+    aimAngle = -Math.PI / 2;
+    powerFill.style.width = "0%";
+    shootBtn.classList.remove("charging");
+    overlay.classList.remove("show");
+    pick6Btn.classList.toggle("active", mode === "6");
+    pick8Btn.classList.toggle("active", mode === "8");
+    updateHUD();
+    draw();
+  }
+
+  function resizeCanvas() {
+    const rect = stage.getBoundingClientRect();
+    const availW = Math.max(120, rect.width - 2);
+    const availH = Math.max(120, rect.height - 2);
+    const aspect = WatchPoolPhysics.TABLE_W / WatchPoolPhysics.TABLE_H;
+
+    let cssW = availW;
+    let cssH = cssW / aspect;
+    if (cssH > availH) {
+      cssH = availH;
+      cssW = cssH * aspect;
+    }
+
+    cssW = Math.floor(cssW);
+    cssH = Math.floor(cssH);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+
+    canvas.style.width = cssW + "px";
+    canvas.style.height = cssH + "px";
+    canvas.width = Math.max(1, Math.round(cssW * dpr));
+    canvas.height = Math.max(1, Math.round(cssH * dpr));
+    renderScale = cssW / WatchPoolPhysics.TABLE_W;
+    draw();
+  }
+
+  function clientToTable(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (clientX - rect.left) / (rect.width / WatchPoolPhysics.TABLE_W),
+      y: (clientY - rect.top) / (rect.height / WatchPoolPhysics.TABLE_H)
+    };
+  }
+
+  function fireShot() {
+    if (!charging || turnActive || gameWon) return;
+    charging = false;
+    shootBtn.classList.remove("charging");
+    const p = Math.max(0.12, chargePower);
+    chargePower = 0;
+    powerFill.style.width = "0%";
+
+    const cue = balls.find((b) => b.isCue);
+    const ok = WatchPoolPhysics.shootCueBall(balls, aimAngle, p);
+    if (ok) {
+      if (cue) spawnChalkPuff(cue.x, cue.y, aimAngle, p);
+      strikeAnim = 1;
+      strikeAngle = aimAngle;
+      shots += 1;
+      turnActive = true;
+      ballsSunkThisTurn = 0;
+      scratchedThisTurn = false;
+      SFX.cue(p);
+      updateHUD();
+    }
+  }
+
+  function onWin() {
+    gameWon = true;
+    turnActive = false;
+    charging = false;
+    powerFill.style.width = "0%";
+    shootBtn.classList.remove("charging");
+
+    const prevBest = bestScores[mode];
+    const isNewBest = prevBest === null || shots < prevBest;
+    if (isNewBest) {
+      bestScores[mode] = shots;
+      saveBestScores(bestScores);
+    }
+
+    SFX.win();
+    overlayTitle.textContent = mode === "6" ? "6-Ball Cleared!" : "8-Ball Cleared!";
+    overlaySub.textContent = isNewBest ? "New Best Record!" : "Watch Pool";
+    winShots.textContent = String(shots);
+    winBest.textContent = String(bestScores[mode]);
+    winStreak.textContent = String(streak);
+    pick6Btn.classList.toggle("active", mode === "6");
+    pick8Btn.classList.toggle("active", mode === "8");
+    overlay.classList.add("show");
+    updateHUD();
+  }
+
+  // =========================================================================
+  // HD RENDERING
+  // =========================================================================
+  function drawTable() {
+    if (!tableCacheCanvas) bakeTableTexture();
+    ctx.drawImage(tableCacheCanvas, 0, 0, WatchPoolPhysics.TABLE_W, WatchPoolPhysics.TABLE_H);
+  }
+
+  function drawCueStick(anchorX, anchorY, angle, pull, alpha) {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    const backX = -Math.cos(angle);
+    const backY = -Math.sin(angle);
+    const perpX = -backY;
+    const perpY = backX;
+
+    const tipDist = WatchPoolPhysics.BALL_R + pull;
+    const cueStartX = anchorX + backX * tipDist;
+    const cueStartY = anchorY + backY * tipDist;
+
+    // Grounded soft shadow shifted away from overhead lamp
+    const shOffX = Math.max(-2, Math.min(3.5, (anchorX - LAMP_X) * 0.025 + 1.4));
+    const shOffY = Math.max(-1.5, Math.min(3.5, (anchorY - LAMP_Y) * 0.025 + 2.2));
+    ctx.beginPath();
+    ctx.moveTo(cueStartX + shOffX, cueStartY + shOffY);
+    ctx.lineTo(cueStartX + backX * 92 + shOffX, cueStartY + backY * 92 + shOffY);
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.36)";
+    ctx.lineWidth = 4.8;
+    ctx.lineCap = "round";
+    ctx.stroke();
+
+    // Draw tapered segments from tip -> ferrule -> maple shaft -> brass joint -> walnut butt
+    const seg = (d0, d1, w0, w1, color) => {
+      const x0 = anchorX + backX * d0;
+      const y0 = anchorY + backY * d0;
+      const x1 = anchorX + backX * d1;
+      const y1 = anchorY + backY * d1;
+      ctx.beginPath();
+      ctx.moveTo(x0 + perpX * w0, y0 + perpY * w0);
+      ctx.lineTo(x1 + perpX * w1, y1 + perpY * w1);
+      ctx.lineTo(x1 - perpX * w1, y1 - perpY * w1);
+      ctx.lineTo(x0 - perpX * w0, y0 - perpY * w0);
+      ctx.closePath();
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+
+    const s0 = tipDist;
+    // Leather chalked tip (blue)
+    seg(s0, s0 + 2.2, 1.35, 1.42, "#22d3ee");
+    // Ivory ferrule collar
+    seg(s0 + 2.2, s0 + 6.2, 1.42, 1.5, "#f5f1e4");
+
+    // Polished maple shaft
+    const shaftGrad = ctx.createLinearGradient(
+      anchorX + perpX * 2, anchorY + perpY * 2,
+      anchorX - perpX * 2, anchorY - perpY * 2
+    );
+    shaftGrad.addColorStop(0, "#fef3d8");
+    shaftGrad.addColorStop(0.45, "#dfb980");
+    shaftGrad.addColorStop(1, "#9a6b35");
+    seg(s0 + 6.2, s0 + 46, 1.5, 2.05, shaftGrad);
+
+    // Brushed brass joint collar
+    seg(s0 + 46, s0 + 49, 2.05, 2.12, "#e5c372");
+
+    // Walnut spliced butt
+    const buttGrad = ctx.createLinearGradient(
+      anchorX + perpX * 2.5, anchorY + perpY * 2.5,
+      anchorX - perpX * 2.5, anchorY - perpY * 2.5
+    );
+    buttGrad.addColorStop(0, "#7c4727");
+    buttGrad.addColorStop(0.5, "#42210e");
+    buttGrad.addColorStop(1, "#210e05");
+    seg(s0 + 49, s0 + 92, 2.12, 2.85, buttGrad);
+
+    // Subtle linen wrap grip band
+    seg(s0 + 62, s0 + 78, 2.34, 2.58, "rgba(28, 24, 22, 0.72)");
+
+    // Butt gold cap
+    seg(s0 + 90, s0 + 93, 2.82, 2.75, "#d8b15f");
+
+    ctx.restore();
+  }
+
+  function drawAimPreview() {
+    if (turnActive || gameWon) {
+      // Brief forward follow-through cue fade right after striking
+      if (strikeAnim > 0) {
+        const cue = balls.find((b) => b.isCue);
+        if (cue) {
+          drawCueStick(
+            cue.x,
+            cue.y,
+            strikeAngle,
+            Math.max(1.5, 6 * strikeAnim),
+            strikeAnim * 0.85
+          );
+        }
+      }
+      return;
+    }
+    const preview = WatchPoolPhysics.computeAimPreview(balls, aimAngle);
+    if (!preview) return;
+
+    ctx.save();
+    // Crisp dotted aim line with subtle glow
+    ctx.setLineDash([4.2, 4.4]);
+    ctx.lineCap = "round";
+    ctx.lineWidth = 2.0;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.86)";
+    ctx.beginPath();
+    ctx.moveTo(preview.startX, preview.startY);
+    ctx.lineTo(preview.ghostX, preview.ghostY);
+    ctx.stroke();
+
+    // Ghost ball impact circle
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(preview.ghostX, preview.ghostY, WatchPoolPhysics.BALL_R, 0, Math.PI * 2);
+    ctx.fillStyle = preview.hitType === "ball"
+      ? "rgba(34, 211, 238, 0.08)"
+      : "rgba(255, 255, 255, 0.05)";
+    ctx.fill();
+    ctx.strokeStyle = preview.hitType === "ball"
+      ? "rgba(34, 211, 238, 0.92)"
+      : "rgba(255, 255, 255, 0.56)";
+    ctx.lineWidth = 1.35;
+    ctx.stroke();
+
+    // Target ball predicted direction line
+    if (preview.hitType === "ball" && preview.targetBall) {
+      const tb = preview.targetBall;
+      const len = 36;
+      ctx.beginPath();
+      ctx.moveTo(tb.x, tb.y);
+      ctx.lineTo(tb.x + preview.targetDirX * len, tb.y + preview.targetDirY * len);
+      ctx.strokeStyle = "rgba(250, 204, 21, 0.94)";
+      ctx.lineWidth = 1.85;
+      ctx.stroke();
+
+      // Subtle cue-ball deflection indicator
+      if (preview.cueDeflectX !== 0 || preview.cueDeflectY !== 0) {
+        ctx.setLineDash([2.5, 3]);
+        ctx.beginPath();
+        ctx.moveTo(preview.ghostX, preview.ghostY);
+        ctx.lineTo(preview.ghostX + preview.cueDeflectX * 20, preview.ghostY + preview.cueDeflectY * 20);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.42)";
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    }
+
+    // Dynamic pullback wooden cue stick
+    const pull = charging ? 7 + chargePower * 27 : 9;
+    drawCueStick(preview.startX, preview.startY, aimAngle, pull, 1);
+
+    ctx.restore();
+  }
+
+  function drawBalls() {
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+      if (b.pocketed) continue;
+
+      const pal = WatchPoolPhysics.ballPalette[b.id] || WatchPoolPhysics.ballPalette[0];
+      const drop = b.dropping ? b.dropProgress : 0;
+      const scale = b.dropping ? Math.max(0.18, 1 - drop * 0.82) : 1;
+      const alpha = b.dropping ? Math.max(0, 1 - drop * 0.88) : 1;
+      const r = b.r * scale;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Grounded lamp-aware ambient-occlusion contact shadow
+      if (!b.dropping) {
+        const offX = Math.max(-2.6, Math.min(2.6, (b.x - LAMP_X) * 0.022)) + 0.5;
+        const offY = Math.max(-2.0, Math.min(3.0, (b.y - LAMP_Y) * 0.022)) + 1.4;
+        const aoGrad = ctx.createRadialGradient(
+          b.x + offX, b.y + offY, r * 0.15,
+          b.x + offX, b.y + offY, r * 1.18
+        );
+        aoGrad.addColorStop(0, "rgba(0, 0, 0, 0.52)");
+        aoGrad.addColorStop(0.65, "rgba(0, 0, 0, 0.28)");
+        aoGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
+        ctx.beginPath();
+        ctx.arc(b.x + offX, b.y + offY, r * 1.18, 0, Math.PI * 2);
+        ctx.fillStyle = aoGrad;
+        ctx.fill();
+      }
+
+      // Clipped photorealistic sphere body
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
+      ctx.clip();
+
+      // Base enamel gradient shifted subtly toward overhead lamp
+      const lx = b.x - r * 0.28;
+      const ly = b.y - r * 0.32;
+      const sphereGrad = ctx.createRadialGradient(lx, ly, r * 0.05, b.x, b.y, r * 1.05);
+      if (b.isCue) {
+        sphereGrad.addColorStop(0, "#ffffff");
+        sphereGrad.addColorStop(0.55, "#f0ece1");
+        sphereGrad.addColorStop(0.84, "#c5bfb2");
+        sphereGrad.addColorStop(1, "#7b7569");
+      } else {
+        sphereGrad.addColorStop(0, pal.hi);
+        sphereGrad.addColorStop(0.24, pal.fill);
+        sphereGrad.addColorStop(0.76, pal.fill);
+        sphereGrad.addColorStop(1, pal.dark);
+      }
+      ctx.fillStyle = sphereGrad;
+      ctx.fillRect(b.x - r, b.y - r, r * 2, r * 2);
+
+      // Subtle ivory equatorial stripe on balls 4, 5, 6 for classic billiard feel + spin feedback
+      const rx = Math.sin((b.rollX || 0) * Math.PI * 2) * r * 0.28;
+      const ry = Math.sin((b.rollY || 0) * Math.PI * 2) * r * 0.28;
+      if (pal.stripe && !b.dropping) {
+        ctx.save();
+        ctx.translate(b.x, b.y + ry * 0.85);
+        ctx.rotate((b.rollX || 0) * 1.6);
+        ctx.fillStyle = "rgba(250, 246, 236, 0.9)";
+        ctx.fillRect(-r * 1.2, -r * 0.26, r * 2.4, r * 0.52);
+        ctx.restore();
+      }
+
+      // Rolling number medallion for object balls
+      if (!b.isCue && r > 4.2) {
+        const nx = b.x + rx * 0.55;
+        const ny = b.y + ry * 0.55;
+        ctx.beginPath();
+        ctx.arc(nx, ny, r * 0.45, 0, Math.PI * 2);
+        ctx.fillStyle = "#f9f6ee";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(0, 0, 0, 0.16)";
+        ctx.lineWidth = 0.5;
+        ctx.stroke();
+
+        ctx.fillStyle = "#09090b";
+        ctx.font = `900 ${Math.max(5.5, r * 0.6)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(pal.label, nx, ny + 0.35);
+      }
+
+      // Subtle secondary emerald felt bounce light along bottom rim
+      const bounceGrad = ctx.createRadialGradient(
+        b.x, b.y + r * 0.88, r * 0.05,
+        b.x, b.y + r * 0.72, r * 0.65
+      );
+      bounceGrad.addColorStop(0, "rgba(74, 222, 128, 0.22)");
+      bounceGrad.addColorStop(1, "rgba(74, 222, 128, 0)");
+      ctx.fillStyle = bounceGrad;
+      ctx.fillRect(b.x - r, b.y - r, r * 2, r * 2);
+
+      // Curved overhead billiard-lamp specular sheen
+      ctx.beginPath();
+      ctx.ellipse(b.x - r * 0.24, b.y - r * 0.34, r * 0.36, r * 0.2, -0.55, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
+      ctx.fill();
+
+      // Crisp pinpoint glint
+      ctx.beginPath();
+      ctx.arc(b.x - r * 0.32, b.y - r * 0.36, Math.max(0.8, r * 0.14), 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
+      ctx.fill();
+
+      // Smooth pocket fall-in darkening shadow as ball drops below the leather collar
+      if (b.dropping) {
+        ctx.fillStyle = `rgba(0, 0, 0, ${Math.min(0.92, drop * 0.96)})`;
+        ctx.fillRect(b.x - r, b.y - r, r * 2, r * 2);
+      }
+
+      ctx.restore(); // unclip sphere
+      ctx.restore();
+    }
+  }
+
+  function drawEffects() {
+    // Expanding crisp impact rings
+    for (let i = 0; i < ripples.length; i++) {
+      const rp = ripples[i];
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(${rp.color}, ${rp.life * 0.85})`;
+      ctx.lineWidth = Math.max(0.6, rp.life * 2.1);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Chalk puff dust particles
+    for (let i = 0; i < particles.length; i++) {
+      const p = particles[i];
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = `${p.color}${p.life * 0.58})`;
+      ctx.fill();
+    }
+  }
+
+  function draw() {
+    ctx.setTransform(dpr * renderScale, 0, 0, dpr * renderScale, 0, 0);
+    ctx.clearRect(0, 0, WatchPoolPhysics.TABLE_W, WatchPoolPhysics.TABLE_H);
+    drawTable();
+    drawAimPreview();
+    drawBalls();
+    drawEffects();
+  }
+
+  // =========================================================================
+  // MAIN LOOP
+  // =========================================================================
+  function loop(ts) {
+    if (!lastFrameTime) lastFrameTime = ts;
+    const dt = Math.min(0.05, (ts - lastFrameTime) / 1000);
+    lastFrameTime = ts;
+
+    // Fade cue follow-through
+    if (strikeAnim > 0) {
+      strikeAnim = Math.max(0, strikeAnim - dt * 5.2);
+    }
+
+    // Update particles & ripples
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vx *= 0.92;
+      p.vy *= 0.92;
+      p.r += dt * 3.8;
+      p.life -= p.decay * dt;
+      if (p.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const rp = ripples[i];
+      rp.life -= dt * 4.5;
+      rp.r += (rp.maxR - rp.r) * Math.min(1, dt * 16);
+      if (rp.life <= 0) ripples.splice(i, 1);
+    }
+
+    // Fine aim hold buttons
+    if (aimHoldDir !== 0 && !turnActive && !gameWon) {
+      aimAngle += aimHoldDir * dt * 1.45;
+    }
+
+    // Power button charging gauge (smooth cyan -> amber -> red oscillation)
+    if (charging && !turnActive && !gameWon) {
+      chargePower += chargeDir * dt * 1.15;
+      if (chargePower >= 1) {
+        chargePower = 1;
+        chargeDir = -1;
+      } else if (chargePower <= 0.14) {
+        chargePower = 0.14;
+        chargeDir = 1;
+      }
+      powerFill.style.width = Math.round(chargePower * 100) + "%";
+    }
+
+    if (turnActive) {
+      const ev = WatchPoolPhysics.step(balls, dt, mode);
+
+      if (ev.ballHits.length > 0) {
+        SFX.clack(Math.max.apply(null, ev.ballHits));
+        for (let i = 0; i < Math.min(3, ev.hitPoints.length); i++) {
+          const hp = ev.hitPoints[i];
+          spawnImpactFlash(hp.x, hp.y, hp.spd);
+        }
+      } else if (ev.railHits.length > 0) {
+        SFX.rail(Math.max.apply(null, ev.railHits));
+      }
+
+      if (ev.pocketed.length > 0) {
+        ballsSunkThisTurn += ev.pocketed.length;
+        streak += ev.pocketed.length;
+        SFX.pocket();
+        updateHUD();
+        if (ev.pocketed.includes(8)) {
+          showToast("8-BALL!", false);
+        } else if (streak >= 2) {
+          showToast("STREAK x" + streak, false);
+        } else {
+          showToast("SUNK!", false);
+        }
+      }
+
+      if (ev.earlyEight) {
+        streak = 0;
+        SFX.scratch();
+        showToast("8-BALL TOO SOON!", true);
+      }
+
+      if (ev.scratched) {
+        scratchedThisTurn = true;
+        streak = 0;
+        SFX.scratch();
+        showToast("SCRATCH!", true);
+      }
+
+      if (!WatchPoolPhysics.isAnyMoving(balls)) {
+        turnActive = false;
+        const cue = balls.find((b) => b.isCue);
+        if (scratchedThisTurn || (cue && cue.pocketed)) {
+          WatchPoolPhysics.respotBall(
+            balls,
+            cue,
+            WatchPoolPhysics.TABLE_W * 0.5,
+            WatchPoolPhysics.KITCHEN_Y
+          );
+          scratchedThisTurn = false;
+        }
+        updateHUD();
+        if (ev.won || WatchPoolPhysics.countRemainingObjectBalls(balls) === 0) {
+          onWin();
+        }
+      }
+    }
+
+    draw();
+    rafId = window.requestAnimationFrame(loop);
+  }
+
+  // =========================================================================
+  // INPUT HANDLERS (Touch/Drag Aim, Watch Action Buttons, Keyboard)
+  // =========================================================================
+  function updateAimFromPointer(clientX, clientY) {
+    if (turnActive || gameWon) return;
+    const cue = balls.find((b) => b.isCue);
+    if (!cue || cue.pocketed) return;
+    const pt = clientToTable(clientX, clientY);
+    const dx = pt.x - cue.x;
+    const dy = pt.y - cue.y;
+    if (dx * dx + dy * dy > 16) {
+      aimAngle = Math.atan2(dy, dx);
+    }
+  }
+
+  canvas.addEventListener("pointerdown", (e) => {
+    ensureAudio();
+    if (turnActive || gameWon) return;
+    draggingAim = true;
+    try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    updateAimFromPointer(e.clientX, e.clientY);
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (!draggingAim || turnActive || gameWon) return;
+    updateAimFromPointer(e.clientX, e.clientY);
+  });
+
+  function stopDragAim() {
+    draggingAim = false;
+  }
+  canvas.addEventListener("pointerup", stopDragAim);
+  canvas.addEventListener("pointercancel", stopDragAim);
+
+  function bindAimButton(btn, dir) {
+    btn.addEventListener("pointerdown", (e) => {
+      e.preventDefault();
+      ensureAudio();
+      if (turnActive || gameWon) return;
+      btn.classList.add("pressed");
+      aimAngle += dir * 0.045;
+      aimHoldDir = dir;
+    });
+    const end = () => {
+      btn.classList.remove("pressed");
+      if (aimHoldDir === dir) aimHoldDir = 0;
+    };
+    btn.addEventListener("pointerup", end);
+    btn.addEventListener("pointercancel", end);
+    btn.addEventListener("pointerleave", end);
+  }
+
+  bindAimButton(aimLeftBtn, -1);
+  bindAimButton(aimRightBtn, 1);
+
+  shootBtn.addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    ensureAudio();
+    if (turnActive || gameWon) return;
+    charging = true;
+    chargePower = 0.16;
+    chargeDir = 1;
+    shootBtn.classList.add("charging");
+    powerFill.style.width = "16%";
+  });
+
+  shootBtn.addEventListener("pointerup", (e) => {
+    e.preventDefault();
+    fireShot();
+  });
+
+  shootBtn.addEventListener("pointercancel", () => {
+    charging = false;
+    chargePower = 0;
+    powerFill.style.width = "0%";
+    shootBtn.classList.remove("charging");
+  });
+
+  shootBtn.addEventListener("pointerleave", () => {
+    if (charging) fireShot();
+  });
+
+  // Top bar controls
+  modeBtn.addEventListener("click", () => {
+    ensureAudio();
+    resetRack(mode === "6" ? "8" : "6");
+    showToast(mode === "6" ? "6-BALL RACK" : "8-BALL RACK", false);
+  });
+
+  muteBtn.addEventListener("click", () => {
+    muted = !muted;
+    if (!muted) ensureAudio();
+    updateHUD();
+  });
+
+  newBtn.addEventListener("click", () => {
+    ensureAudio();
+    resetRack(mode);
+    showToast("NEW RACK", false);
+  });
+
+  // Win overlay controls
+  pick6Btn.addEventListener("click", () => {
+    mode = "6";
+    pick6Btn.classList.add("active");
+    pick8Btn.classList.remove("active");
+  });
+
+  pick8Btn.addEventListener("click", () => {
+    mode = "8";
+    pick8Btn.classList.add("active");
+    pick6Btn.classList.remove("active");
+  });
+
+  playAgainBtn.addEventListener("click", () => {
+    ensureAudio();
+    resetRack(mode);
+  });
+
+  // Desktop keyboard support
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      e.preventDefault();
+      if (!turnActive && !gameWon) {
+        ensureAudio();
+        aimHoldDir = -1;
+      }
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      e.preventDefault();
+      if (!turnActive && !gameWon) {
+        ensureAudio();
+        aimHoldDir = 1;
+      }
+    } else if (e.code === "Space") {
+      e.preventDefault();
+      if (!e.repeat && !turnActive && !gameWon && !charging) {
+        ensureAudio();
+        charging = true;
+        chargePower = 0.16;
+        chargeDir = 1;
+        shootBtn.classList.add("charging");
+      }
+    } else if (e.code === "KeyR") {
+      resetRack(mode);
+    } else if (e.code === "KeyM") {
+      muted = !muted;
+      updateHUD();
+    }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      if (aimHoldDir === -1) aimHoldDir = 0;
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      if (aimHoldDir === 1) aimHoldDir = 0;
+    } else if (e.code === "Space") {
+      fireShot();
+    }
+  });
+
+  // Resize handling
+  window.addEventListener("resize", resizeCanvas);
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(resizeCanvas);
+    ro.observe(stage);
+  }
+
+  window.addEventListener("load", () => {
+    bakeTableTexture();
+    updateHUD();
+    resizeCanvas();
+    if (rafId) window.cancelAnimationFrame(rafId);
+    lastFrameTime = 0;
+    rafId = window.requestAnimationFrame(loop);
+  });
+
+  // Fallback immediate init
+  bakeTableTexture();
+  updateHUD();
+  resizeCanvas();
+  if (!rafId) rafId = window.requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
