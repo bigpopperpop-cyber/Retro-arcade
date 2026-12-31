@@ -160,7 +160,7 @@
     position: relative;
     flex: 1 1 auto;
     width: 100%;
-    max-width: 520px;
+    max-width: 960px;
     min-height: 0;
     display: flex;
     align-items: center;
@@ -493,8 +493,63 @@
     }
   }
 
+  /* ---- Short / Apple Watch Mini-Browser Viewports (maximize felt!) ---- */
+  @media (max-height: 460px) {
+    #app {
+      padding:
+        max(1px, var(--safe-top))
+        max(2px, var(--safe-right))
+        max(1px, var(--safe-bottom))
+        max(2px, var(--safe-left));
+      gap: 2px;
+    }
+    #topbar {
+      max-width: 100%;
+      min-height: 22px;
+      padding: 1px 5px;
+      border-radius: 7px;
+      gap: 3px;
+    }
+    .stats {
+      gap: 5px;
+    }
+    .stat-label {
+      font-size: 8px;
+    }
+    .stat-val {
+      font-size: 11px;
+    }
+    .mini-btn {
+      font-size: 8.5px;
+      padding: 2px 5px;
+      min-height: 20px;
+      border-radius: 5px;
+    }
+    #stage {
+      max-width: 100%;
+    }
+    #controls {
+      max-width: 100%;
+      min-height: 40px;
+      gap: 4px;
+      padding: 0;
+    }
+    .aim-btn {
+      flex: 0 0 42px;
+      min-width: 42px;
+      min-height: 40px;
+      border-radius: 10px;
+      font-size: 15px;
+    }
+    #shootBtn {
+      min-height: 40px;
+      border-radius: 10px;
+      font-size: 11px;
+    }
+  }
+
   /* Larger screens: comfortable framing */
-  @media (min-width: 540px) {
+  @media (min-width: 540px) and (min-height: 461px) {
     #app {
       padding: 12px 16px 14px;
       gap: 8px;
@@ -541,6 +596,7 @@
       </span>
     </div>
     <div class="top-actions">
+      <button id="rotateBtn" class="mini-btn" type="button" aria-label="Rotate table orientation" title="Rotate table">↻</button>
       <button id="modeBtn" class="mini-btn active" type="button" aria-label="Switch mode">6-Ball</button>
       <button id="muteBtn" class="mini-btn" type="button" aria-label="Toggle sound">SFX</button>
       <button id="newBtn" class="mini-btn" type="button" aria-label="New rack">NEW</button>
@@ -1561,6 +1617,7 @@
   const leftVal = document.getElementById("leftVal");
   const shotsVal = document.getElementById("shotsVal");
   const bestVal = document.getElementById("bestVal");
+  const rotateBtn = document.getElementById("rotateBtn");
   const modeBtn = document.getElementById("modeBtn");
   const muteBtn = document.getElementById("muteBtn");
   const newBtn = document.getElementById("newBtn");
@@ -1607,6 +1664,8 @@
 
   let renderScale = 1;
   let dpr = 1;
+  let orientationPref = "auto"; // "auto" | "landscape" | "portrait"
+  let isLandscape = false;
 
   function spawnChalkPuff(x, y, angle, power01) {
     const count = 7;
@@ -1695,9 +1754,20 @@
 
   function resizeCanvas() {
     const rect = stage.getBoundingClientRect();
-    const availW = Math.max(120, rect.width - 2);
-    const availH = Math.max(120, rect.height - 2);
-    const aspect = WatchPoolPhysics.TABLE_W / WatchPoolPhysics.TABLE_H;
+    const availW = Math.max(120, rect.width);
+    const availH = Math.max(90, rect.height);
+
+    if (orientationPref === "landscape") {
+      isLandscape = true;
+    } else if (orientationPref === "portrait") {
+      isLandscape = false;
+    } else {
+      isLandscape = availW >= availH;
+    }
+
+    const viewW = isLandscape ? WatchPoolPhysics.TABLE_H : WatchPoolPhysics.TABLE_W;
+    const viewH = isLandscape ? WatchPoolPhysics.TABLE_W : WatchPoolPhysics.TABLE_H;
+    const aspect = viewW / viewH;
 
     let cssW = availW;
     let cssH = cssW / aspect;
@@ -1714,12 +1784,22 @@
     canvas.style.height = cssH + "px";
     canvas.width = Math.max(1, Math.round(cssW * dpr));
     canvas.height = Math.max(1, Math.round(cssH * dpr));
-    renderScale = cssW / WatchPoolPhysics.TABLE_W;
+    renderScale = cssW / viewW;
+    rotateBtn.classList.toggle("active", orientationPref !== "auto");
     draw();
   }
 
   function clientToTable(clientX, clientY) {
     const rect = canvas.getBoundingClientRect();
+    if (isLandscape) {
+      const vx = (clientX - rect.left) / (rect.width / WatchPoolPhysics.TABLE_H);
+      const vy = (clientY - rect.top) / (rect.height / WatchPoolPhysics.TABLE_W);
+      // Exact inverse of +90deg CW rotation + translate(TABLE_H, 0)
+      return {
+        x: vy,
+        y: WatchPoolPhysics.TABLE_H - vx
+      };
+    }
     return {
       x: (clientX - rect.left) / (rect.width / WatchPoolPhysics.TABLE_W),
       y: (clientY - rect.top) / (rect.height / WatchPoolPhysics.TABLE_H)
@@ -1952,8 +2032,10 @@
 
       // Grounded lamp-aware ambient-occlusion contact shadow
       if (!b.dropping) {
-        const offX = Math.max(-2.6, Math.min(2.6, (b.x - LAMP_X) * 0.022)) + 0.5;
-        const offY = Math.max(-2.0, Math.min(3.0, (b.y - LAMP_Y) * 0.022)) + 1.4;
+        const sdx = isLandscape ? 1.4 : 0.5;
+        const sdy = isLandscape ? -0.5 : 1.4;
+        const offX = Math.max(-2.6, Math.min(2.6, (b.x - LAMP_X) * 0.022)) + sdx;
+        const offY = Math.max(-2.6, Math.min(2.6, (b.y - LAMP_Y) * 0.022)) + sdy;
         const aoGrad = ctx.createRadialGradient(
           b.x + offX, b.y + offY, r * 0.15,
           b.x + offX, b.y + offY, r * 1.18
@@ -1973,9 +2055,9 @@
       ctx.arc(b.x, b.y, r, 0, Math.PI * 2);
       ctx.clip();
 
-      // Base enamel gradient shifted subtly toward overhead lamp
-      const lx = b.x - r * 0.28;
-      const ly = b.y - r * 0.32;
+      // Base enamel gradient shifted subtly toward screen upper-left lamp
+      const lx = b.x + (isLandscape ? -r * 0.30 : -r * 0.28);
+      const ly = b.y + (isLandscape ? r * 0.28 : -r * 0.32);
       const sphereGrad = ctx.createRadialGradient(lx, ly, r * 0.05, b.x, b.y, r * 1.05);
       if (b.isCue) {
         sphereGrad.addColorStop(0, "#ffffff");
@@ -2015,11 +2097,15 @@
         ctx.lineWidth = 0.5;
         ctx.stroke();
 
+        ctx.save();
+        ctx.translate(nx, ny);
+        if (isLandscape) ctx.rotate(-Math.PI / 2);
         ctx.fillStyle = "#09090b";
         ctx.font = `900 ${Math.max(5.5, r * 0.6)}px -apple-system, BlinkMacSystemFont, sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText(pal.label, nx, ny + 0.35);
+        ctx.fillText(pal.label, 0, 0.35);
+        ctx.restore();
       }
 
       // Subtle secondary emerald felt bounce light along bottom rim
@@ -2032,15 +2118,23 @@
       ctx.fillStyle = bounceGrad;
       ctx.fillRect(b.x - r, b.y - r, r * 2, r * 2);
 
-      // Curved overhead billiard-lamp specular sheen
+      // Curved overhead billiard-lamp specular sheen (screen upper-left in both orientations)
       ctx.beginPath();
-      ctx.ellipse(b.x - r * 0.24, b.y - r * 0.34, r * 0.36, r * 0.2, -0.55, 0, Math.PI * 2);
+      if (isLandscape) {
+        ctx.ellipse(b.x - r * 0.34, b.y + r * 0.24, r * 0.2, r * 0.36, 0.55, 0, Math.PI * 2);
+      } else {
+        ctx.ellipse(b.x - r * 0.24, b.y - r * 0.34, r * 0.36, r * 0.2, -0.55, 0, Math.PI * 2);
+      }
       ctx.fillStyle = "rgba(255, 255, 255, 0.42)";
       ctx.fill();
 
       // Crisp pinpoint glint
       ctx.beginPath();
-      ctx.arc(b.x - r * 0.32, b.y - r * 0.36, Math.max(0.8, r * 0.14), 0, Math.PI * 2);
+      if (isLandscape) {
+        ctx.arc(b.x - r * 0.36, b.y + r * 0.32, Math.max(0.8, r * 0.14), 0, Math.PI * 2);
+      } else {
+        ctx.arc(b.x - r * 0.32, b.y - r * 0.36, Math.max(0.8, r * 0.14), 0, Math.PI * 2);
+      }
       ctx.fillStyle = "rgba(255, 255, 255, 0.82)";
       ctx.fill();
 
@@ -2079,12 +2173,20 @@
   }
 
   function draw() {
+    const viewW = isLandscape ? WatchPoolPhysics.TABLE_H : WatchPoolPhysics.TABLE_W;
+    const viewH = isLandscape ? WatchPoolPhysics.TABLE_W : WatchPoolPhysics.TABLE_H;
     ctx.setTransform(dpr * renderScale, 0, 0, dpr * renderScale, 0, 0);
-    ctx.clearRect(0, 0, WatchPoolPhysics.TABLE_W, WatchPoolPhysics.TABLE_H);
+    ctx.clearRect(0, 0, viewW, viewH);
+    ctx.save();
+    if (isLandscape) {
+      ctx.translate(WatchPoolPhysics.TABLE_H, 0);
+      ctx.rotate(Math.PI / 2);
+    }
     drawTable();
     drawAimPreview();
     drawBalls();
     drawEffects();
+    ctx.restore();
   }
 
   // =========================================================================
@@ -2283,6 +2385,19 @@
   });
 
   // Top bar controls
+  rotateBtn.addEventListener("click", () => {
+    ensureAudio();
+    if (orientationPref === "auto") {
+      orientationPref = isLandscape ? "portrait" : "landscape";
+    } else if (orientationPref === "landscape") {
+      orientationPref = "portrait";
+    } else {
+      orientationPref = "auto";
+    }
+    resizeCanvas();
+    showToast(orientationPref === "auto" ? "AUTO ROTATE" : (isLandscape ? "LANDSCAPE" : "PORTRAIT"), false);
+  });
+
   modeBtn.addEventListener("click", () => {
     ensureAudio();
     resetRack(mode === "6" ? "8" : "6");
